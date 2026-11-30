@@ -58,8 +58,8 @@ Both local models run inside dedicated ES-module Web Workers in `web/` via `@hug
 ### 2. Clone & Run
 
 ```powershell
-git clone https://github.com/Abdul-Hafiz-1/Margin2.git
-cd Margin2
+git clone https://github.com/Abdul-Hafiz-1/Margin.git
+cd Margin
 
 flutter pub get
 flutter run -d edge
