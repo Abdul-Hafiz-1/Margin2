@@ -4,6 +4,7 @@ abstract class SyncQueueRepository {
   Future<void> enqueueOperation(SyncOperation operation);
 
   Future<List<SyncOperation>> getPendingOperations();
+  Future<List<SyncOperation>> getUnresolvedOperations();
 
   Future<void> markCompleted(String operationId);
 

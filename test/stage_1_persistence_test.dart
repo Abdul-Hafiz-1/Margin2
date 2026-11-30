@@ -321,14 +321,14 @@ void main() {
       expect(pending.isEmpty, isTrue);
     });
 
-    test('StateService seeds initial data to repository on first launch and updates persist', () async {
+    test('StateService initializes cleanly and persists user-created updates', () async {
       final stateService = StateService.instance;
       await stateService.initialize(storageService: storageService);
 
       expect(stateService.isStorageInitialized, isTrue);
+      // Production starts empty until user creates thoughts or explicitly previews demo data
+      await stateService.seedDemoDataForPreview();
       expect(stateService.projects.isNotEmpty, isTrue);
-      expect(stateService.tasks.isNotEmpty, isTrue);
-      expect(stateService.journalEntries.isNotEmpty, isTrue);
 
       // Add new journal entry via StateService
       final newEntry = JournalEntry(

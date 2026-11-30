@@ -1,159 +1,345 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/config/firebase_runtime_config.dart';
 import '../../core/services/state_service.dart';
+import '../../core/services/workspace_service.dart';
+import '../../shared/components/margin_ui.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
-import '../../theme/spacing.dart';
 
 class AuthScreen extends StatefulWidget {
   final VoidCallback onAuthenticated;
+  final VoidCallback? onContinueWithoutAccount;
 
-  const AuthScreen({super.key, required this.onAuthenticated});
+  const AuthScreen({
+    super.key,
+    required this.onAuthenticated,
+    this.onContinueWithoutAccount,
+  });
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final TextEditingController _nameController = TextEditingController(text: "Abdul");
-  final TextEditingController _emailController = TextEditingController(text: "abdul@margin.app");
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _register = true;
+  bool _busy = false;
+  bool _obscure = true;
+  String? _error;
+  String? _notice;
+
+  bool get _accountsAvailable => FirebaseRuntimeConfig.isFirebaseReady;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'That email address does not look right.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'user-not-found':
+        return 'No account was found for that email.';
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'That email and password do not match.';
+      case 'email-already-in-use':
+        return 'An account already exists for that email. Try signing in.';
+      case 'weak-password':
+        return 'Choose a stronger password, at least 8 characters.';
+      case 'too-many-requests':
+        return 'Too many attempts. Wait a moment and try again.';
+      case 'network-request-failed':
+        return 'No connection. Your local data still works offline.';
+      default:
+        return e.message ?? 'The account could not be created or opened.';
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_accountsAvailable) return;
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final workspace = WorkspaceService.instance;
+      if (_register) {
+        await workspace.registerWithEmail(
+          name: _name.text.trim(),
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      } else {
+        await workspace.signInWithEmail(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      }
+      StateService.instance.userName = workspace.currentUserName;
+      StateService.instance.userEmail = workspace.currentUserEmail;
+      if (mounted) widget.onAuthenticated();
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = _friendlyAuthError(e));
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Accounts are not reachable right now. You can keep working offline on this device.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    if (!_accountsAvailable) return;
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() {
+        _error = 'Enter your email first, then choose password recovery.';
+        _notice = null;
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (!mounted) return;
+      setState(() {
+        _notice =
+            'If an account exists for $email, a reset link has been sent. Check your inbox.';
+      });
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _friendlyAuthError(e));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'The reset email could not be sent right now.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MarginColors.cream,
+      backgroundColor: MarginColors.canvas,
       appBar: AppBar(
-        title: Text("Create Your Space", style: MarginTypography.headingMedium),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back',
+          onPressed: () => Navigator.maybePop(context),
+        ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Welcome to MARGIN",
-                style: MarginTypography.headingLarge,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "Your personal workspace is ready. No need to choose rigid roles — MARGIN organically adapts to your writing.",
-                style: MarginTypography.bodyMedium,
-              ),
-              const SizedBox(height: 28),
-              // Profile Avatar Preview
-              Center(
-                child: Stack(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 84,
-                      height: 84,
-                      decoration: const BoxDecoration(
-                        color: MarginColors.purple,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _nameController.text.isNotEmpty
-                            ? _nameController.text.substring(0, 1).toUpperCase()
-                            : "A",
-                        style: MarginTypography.displayLarge.copyWith(color: Colors.white),
-                      ),
+                    Text(
+                      _register ? 'Create an account' : 'Sign in',
+                      style: MarginTypography.displaySmall,
                     ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: MarginColors.butter,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                    const SizedBox(height: 8),
+                    Text(
+                      _register
+                          ? 'An account is only needed for cloud sync and shared workspaces. Everything works offline without one.'
+                          : 'Sign in to reach shared workspaces and synced data.',
+                      style: MarginTypography.bodySmall,
+                    ),
+                    const SizedBox(height: 22),
+                    if (!_accountsAvailable) ...[
+                      const MarginNotice(
+                        message:
+                            'Accounts are not configured in this build. You can keep using MARGIN offline; nothing here will be created or sent.',
+                        tone: MarginNoticeTone.info,
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                    if (_register) ...[
+                      TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Name',
+                          hintText: 'How should MARGIN address you?',
                         ),
-                        child: const Icon(Icons.auto_awesome_rounded, size: 14, color: Color(0xFF8A5A00)),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                                ? 'Enter a name.'
+                                : null,
                       ),
+                      const SizedBox(height: 14),
+                    ],
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      decoration: const InputDecoration(labelText: 'Email'),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) return 'Enter your email.';
+                        if (!text.contains('@') || !text.contains('.')) {
+                          return 'Enter a valid email address.';
+                        }
+                        return null;
+                      },
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
-              Text("Your Name", style: MarginTypography.headingSmall.copyWith(fontSize: 14)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  hintText: "Enter your name",
-                  prefixIcon: Icon(Icons.person_outline_rounded, color: MarginColors.purple),
-                ),
-                onChanged: (val) {
-                  setState(() {});
-                },
-              ),
-              const SizedBox(height: 18),
-              Text("Email Address", style: MarginTypography.headingSmall.copyWith(fontSize: 14)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  hintText: "Enter your email",
-                  prefixIcon: Icon(Icons.mail_outline_rounded, color: MarginColors.purple),
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Automatic workspace info box
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: MarginColors.lavenderGhost,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: MarginColors.lavender.withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.auto_awesome_rounded, color: MarginColors.purple, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text("Personal Workspace", style: MarginTypography.bodyMediumBold),
-                          const SizedBox(height: 2),
-                          Text(
-                            "Created automatically with encrypted local backup.",
-                            style: MarginTypography.caption,
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      autofillHints: [
+                        _register
+                            ? AutofillHints.newPassword
+                            : AutofillHints.password,
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        helperText: _register
+                            ? 'At least 8 characters.'
+                            : null,
+                        suffixIcon: IconButton(
+                          tooltip: _obscure
+                              ? 'Show password'
+                              : 'Hide password',
+                          onPressed: () =>
+                              setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
                           ),
-                        ],
+                        ),
                       ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Enter your password.';
+                        }
+                        if (_register && value.length < 8) {
+                          return 'Use at least 8 characters.';
+                        }
+                        return null;
+                      },
+                      onFieldSubmitted: (_) => _busy ? null : _submit(),
+                    ),
+                    if (!_register)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy || !_accountsAvailable
+                              ? null
+                              : _resetPassword,
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      MarginNotice(
+                        message: _error!,
+                        tone: MarginNoticeTone.error,
+                        dismissible: true,
+                        onDismiss: () => setState(() => _error = null),
+                      ),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 12),
+                      MarginNotice(
+                        message: _notice!,
+                        tone: MarginNoticeTone.success,
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _busy || !_accountsAvailable ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: Text(
+                        _busy
+                            ? 'Please wait…'
+                            : (_register ? 'Create account' : 'Sign in'),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _register = !_register;
+                              _error = null;
+                              _notice = null;
+                            }),
+                      child: Text(
+                        _register
+                            ? 'Already have an account? Sign in'
+                            : 'New here? Create an account',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              WorkspaceService.instance.setLocalProfile(
+                                name: 'You',
+                              );
+                              StateService.instance.userName = 'You';
+                              StateService.instance.userEmail = '';
+                              if (widget.onContinueWithoutAccount != null) {
+                                widget.onContinueWithoutAccount!();
+                              } else {
+                                widget.onAuthenticated();
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 46),
+                      ),
+                      child: const Text('Continue without an account'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Offline mode keeps everything encrypted on this device. Nothing is shared, and nothing syncs.',
+                      textAlign: TextAlign.center,
+                      style: MarginTypography.micro,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 36),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    StateService.instance.userName = _nameController.text.trim();
-                    StateService.instance.userEmail = _emailController.text.trim();
-                    widget.onAuthenticated();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: MarginColors.purple,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: MarginRadii.buttonRadius),
-                  ),
-                  child: const Text("Enter MARGIN"),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Center(
-                child: TextButton.icon(
-                  onPressed: widget.onAuthenticated,
-                  icon: const Icon(Icons.g_mobiledata_rounded, size: 24, color: MarginColors.textSecondary),
-                  label: Text("Continue with Google", style: MarginTypography.button.copyWith(color: MarginColors.textSecondary)),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

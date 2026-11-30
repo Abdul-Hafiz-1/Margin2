@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../theme/colors.dart';
-import '../../theme/typography.dart';
-import '../margo/margo_widget.dart';
-import '../margo/margo_states.dart';
+
+import 'margin_ui.dart';
 
 enum EmptyStateType {
   emptyJournal,
@@ -13,6 +11,8 @@ enum EmptyStateType {
   quiet,
 }
 
+/// Honest empty states. They describe what is actually true and offer one
+/// concrete next action instead of decoration.
 class EmptyStateWidget extends StatelessWidget {
   final EmptyStateType type;
   final String? title;
@@ -31,79 +31,45 @@ class EmptyStateWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    MargoMood mood;
-    String defaultTitle;
-    String defaultDesc;
+    final (icon, defaultTitle, defaultDesc) = switch (type) {
+      EmptyStateType.emptyJournal => (
+          Icons.edit_note_rounded,
+          'Nothing written yet',
+          'Capture a thought in your own words. It stays on this device until you choose to analyse or share it.',
+        ),
+      EmptyStateType.noTasks => (
+          Icons.task_alt_rounded,
+          'No tasks here',
+          'Tasks appear when you approve them from a thought, or when you add one yourself.',
+        ),
+      EmptyStateType.noProjects => (
+          Icons.folder_open_rounded,
+          'No projects yet',
+          'A project starts with a thought you choose to structure. Nothing is created automatically.',
+        ),
+      EmptyStateType.unclearInput => (
+          Icons.help_outline_rounded,
+          'A little more context would help',
+          'Add a sentence about what you want to happen next.',
+        ),
+      EmptyStateType.completion => (
+          Icons.check_circle_outline_rounded,
+          'All done',
+          'Everything in this view is complete.',
+        ),
+      EmptyStateType.quiet => (
+          Icons.nightlight_outlined,
+          'Quiet for now',
+          'Nothing needs your attention at the moment.',
+        ),
+    };
 
-    switch (type) {
-      case EmptyStateType.emptyJournal:
-        mood = MargoMood.sleeping;
-        defaultTitle = "Your thoughts deserve somewhere to go";
-        defaultDesc = "Write, dictate, or save any fleeting spark. MARGIN helps you turn it into progress.";
-        break;
-      case EmptyStateType.noTasks:
-        mood = MargoMood.idle;
-        defaultTitle = "All clear for today!";
-        defaultDesc = "You have no pending tasks. Enjoy your quiet space or capture a new idea.";
-        break;
-      case EmptyStateType.noProjects:
-        mood = MargoMood.thinking;
-        defaultTitle = "No active projects yet";
-        defaultDesc = "Turn your journal thoughts into structured projects with milestones and tasks.";
-        break;
-      case EmptyStateType.unclearInput:
-        mood = MargoMood.error;
-        defaultTitle = "Could you tell me a little more?";
-        defaultDesc = "I want to make sure I understand your intent before proposing next steps.";
-        break;
-      case EmptyStateType.completion:
-        mood = MargoMood.celebrating;
-        defaultTitle = "You did it!";
-        defaultDesc = "A major step towards your goals. Take a moment to celebrate your momentum.";
-        break;
-      case EmptyStateType.quiet:
-        mood = MargoMood.sleeping;
-        defaultTitle = "Quiet Space";
-        defaultDesc = "Nothing scheduled right now. Take a deep breath.";
-        break;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          MargoWidget(
-            mood: mood,
-            size: 110,
-          ),
-          const SizedBox(height: 20),
-          Text(
-            title ?? defaultTitle,
-            style: MarginTypography.headingMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            description ?? defaultDesc,
-            style: MarginTypography.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-          if (actionLabel != null && onActionTap != null) ...[
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: onActionTap,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: MarginColors.lavender,
-                foregroundColor: MarginColors.background,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
-              child: Text(actionLabel!),
-            ),
-          ],
-        ],
-      ),
+    return MarginEmptyState(
+      icon: icon,
+      title: title ?? defaultTitle,
+      description: description ?? defaultDesc,
+      actionLabel: actionLabel,
+      onAction: onActionTap,
     );
   }
 }

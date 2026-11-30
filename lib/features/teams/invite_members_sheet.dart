@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/models/models.dart';
+import '../../core/services/workspace_service.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/spacing.dart';
@@ -114,21 +116,45 @@ class _InviteMembersSheetState extends State<InviteMembersSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("Invitation sent! Collaborators receive a secure join link."),
-                      backgroundColor: MarginColors.purple,
-                    ),
-                  );
+                onPressed: () async {
+                  final email = _emailController.text.trim();
+                  if (email.isEmpty || !email.contains('@')) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please enter a valid email address.'),
+                      ),
+                    );
+                    return;
+                  }
+                  try {
+                    final role = WorkspaceRolePermissions.fromString(_selectedRole);
+                    await WorkspaceService.instance.inviteMember(
+                      email: email,
+                      role: role,
+                    );
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Invitation recorded for $email (${role.name}).'),
+                          backgroundColor: MarginColors.lavender,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Unable to invite: $e')),
+                      );
+                    }
+                  }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: MarginColors.purple,
-                  foregroundColor: Colors.white,
+                  backgroundColor: MarginColors.lavender,
+                  foregroundColor: MarginColors.background,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text("Send Invite"),
+                child: const Text('Send Invite'),
               ),
             ),
           ],

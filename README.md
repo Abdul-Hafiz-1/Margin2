@@ -153,5 +153,34 @@ flutter run
 
 ---
 
+## 🔥 Firebase & AI Configuration (Required for Cloud AI & Sync)
+
+MARGIN runs offline-first with AES-256 encrypted local storage out of the box. To enable **Cloud AI (Firebase AI Logic)**, **Authentication**, **Firestore Workspace Sync**, and **Cloud Storage Attachments**:
+
+1. **Configure Firebase for Flutter** (do not commit generated credential files if private):
+   ```bash
+   dart pub global activate flutterfire_cli
+   flutterfire configure
+   ```
+2. **Enable Services in Firebase Console**:
+   - **Firebase AI Logic**: Enable Gemini Developer API or Vertex AI backend.
+   - **Firebase App Check**: Enable Play Integrity (Android), DeviceCheck/App Attest (iOS/macOS), or reCAPTCHA v3 (Web).
+   - **Authentication**: Enable Email/Password.
+   - **Cloud Firestore & Cloud Storage**: Deploy the security rules included in `firestore.rules` and `storage.rules`:
+     ```bash
+     firebase deploy --only firestore:rules,storage
+     ```
+3. **Run / Build with Environment Variables** (`--dart-define`):
+   ```bash
+   flutter run \
+     --dart-define=FIREBASE_AI_MODEL=gemini-2.5-flash \
+     --dart-define=FIREBASE_USE_VERTEX_AI=false \
+     --dart-define=FIREBASE_ENABLE_APP_CHECK=true \
+     --dart-define=ENABLE_FIREBASE_SYNC=true
+   ```
+   For Web App Check, also pass `--dart-define=FIREBASE_APP_CHECK_WEB_KEY=<your-recaptcha-site-key>`.
+
+---
+
 ## 📄 License
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.

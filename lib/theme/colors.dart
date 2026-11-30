@@ -1,100 +1,120 @@
 import 'package:flutter/material.dart';
 
+/// MARGIN's colour system.
+///
+/// A light, warm editorial workspace: a near-white warm neutral canvas, soft
+/// neutral surface layers, dark charcoal text with strong contrast, and a
+/// restrained burnt-coral accent reserved for primary actions and selection.
+/// Semantic greens, blues and reds appear only when they communicate status.
 class MarginColors {
-  // Midnight Bloom — Core Foundations
-  static const Color background = Color(0xFF111114); // Deep charcoal, not pure black
-  static const Color surface = Color(0xFF1B1B21);    // Primary card & container surface
-  static const Color elevated = Color(0xFF25252D);   // Floating modals, dropdowns, hero inputs
-  static const Color surfaceHighlight = Color(0xFF2E2E38);
+  // ── Foundations ──────────────────────────────────────────────────────────
+  static const Color canvas = Color(0xFFFAF9F7);
+  static const Color canvasRaised = Color(0xFFF4F1EC);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceHigh = Color(0xFFF3EFE8);
+  static const Color surfaceHover = Color(0xFFEAE4DA);
+  static const Color surfaceInset = Color(0xFFF2EFE9);
 
-  // Subtle Borders (instead of heavy shadows)
-  static const Color border = Color(0xFF2B2B36);
-  static const Color borderLight = Color(0xFF383847);
-  static const Color borderSubtle = Color(0xFF22222B);
+  static const Color background = canvas;
+  static const Color elevated = surfaceHigh;
+  static const Color surfaceHighlight = surfaceHover;
 
-  // Midnight Bloom Pastels & Accents
-  static const Color lavender = Color(0xFFBCA5FF);       // Identity color
-  static const Color lavenderMuted = Color(0xFF8B76CC);
-  static const Color lavenderGlow = Color(0x33BCA5FF);
+  // ── Lines and separators ─────────────────────────────────────────────────
+  static const Color border = Color(0xFFE5DFD5);
+  static const Color borderLight = Color(0xFFD6CFC3);
+  static const Color borderSubtle = Color(0xFFEEEAE2);
+  static const Color borderStrong = Color(0xFFB8B0A2);
 
-  static const Color peach = Color(0xFFFFBFAF);          // Attention / Ideas / Warmth
-  static const Color peachMuted = Color(0xFFD68A78);
-  static const Color peachGlow = Color(0x33FFBFAF);
+  // ── Interaction accent (restrained burnt-coral) ──────────────────────────
+  static const Color accent = Color(0xFFD95D39);
+  static const Color lavender = accent;
+  static const Color lavenderMuted = Color(0xFFE07A5F);
+  static const Color lavenderGlow = Color(0x22D95D39);
+  static const Color lavenderDeep = Color(0xFFB84726);
+  static const Color lavenderWash = Color(0xFFFCEEE9);
+  static const Color lavenderGhost = Color(0xFFFDF6F3);
 
-  static const Color mint = Color(0xFFA9E5CF);           // Momentum / Success / Verified
-  static const Color mintMuted = Color(0xFF6BB59C);
-  static const Color mintGlow = Color(0x33A9E5CF);
+  // ── Meaning ──────────────────────────────────────────────────────────────
+  static const Color peach = Color(0xFFD95D39);
+  static const Color peachMuted = Color(0xFFB84726);
+  static const Color peachGlow = Color(0x22D95D39);
+  static const Color coral = peach;
 
-  static const Color butter = Color(0xFFFFE599);         // Sparkles / Highlights
-  static const Color sky = Color(0xFFB4DCFF);            // Collaboration / Cloud
+  static const Color mint = Color(0xFF1F7A5A);
+  static const Color mintMuted = Color(0xFF176046);
+  static const Color mintGlow = Color(0x221F7A5A);
 
-  // Warm White Typography
-  static const Color textPrimary = Color(0xFFF5F3FA);    // Warm crisp white
-  static const Color textSecondary = Color(0xFFA09BB5);  // Editorial soft lavender-gray
-  static const Color textMuted = Color(0xFF6C6782);      // Subtle captions, inactive icons
-  static const Color textFaint = Color(0xFF454157);
+  static const Color butter = Color(0xFFB45309);
+  static const Color sky = Color(0xFF2563EB);
+  static const Color skyMuted = Color(0xFF1D4ED8);
 
-  // Status & Logic
+  // ── Type ─────────────────────────────────────────────────────────────────
+  static const Color textPrimary = Color(0xFF1C1917);
+  static const Color textSecondary = Color(0xFF57534E);
+  static const Color textMuted = Color(0xFF78716C);
+  static const Color textFaint = Color(0xFFA8A29E);
+  static const Color textOnAccent = Color(0xFFFFFFFF);
+
+  // ── Status ───────────────────────────────────────────────────────────────
   static const Color success = mint;
   static const Color warning = butter;
-  static const Color error = Color(0xFFFF6E6E);
+  static const Color error = Color(0xFFC53030);
   static const Color info = sky;
 
-  // Aliases for seamless Midnight Bloom dark mode rendering across all components
-  static const Color purple = lavender;
-  static const Color purpleDark = lavenderMuted;
-  static const Color purpleLight = Color(0xFFD6C8FF);
+  // ── Compatibility aliases ────────────────────────────────────────────────
+  static const Color purple = accent;
+  static const Color purpleDark = lavenderDeep;
+  static const Color purpleLight = Color(0xFFF5D5CB);
   static const Color softPeach = peach;
-  static const Color cream = background;
+  static const Color cream = canvas;
   static const Color surfaceWhite = surface;
-  static const Color surfaceWarm = elevated;
-  static const Color lavenderSoft = elevated;
-  static const Color lavenderGhost = Color(0xFF232130);
-  static const Color mintLight = Color(0xFF1D2E28);
-  static const Color butterLight = Color(0xFF2E2A1E);
-  static const Color skyLight = Color(0xFF1D2733);
+  static const Color surfaceWarm = surfaceHigh;
+  static const Color lavenderSoft = lavenderWash;
+  static const Color mintLight = Color(0xFFE8F5EF);
+  static const Color butterLight = Color(0xFFFEF3C7);
+  static const Color skyLight = Color(0xFFEFF6FF);
 
-  // Selective Luminous Gradients
+  // ── Gradients (used sparingly) ───────────────────────────────────────────
   static const LinearGradient splashGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF231F33), Color(0xFF111114)],
+    colors: [Color(0xFFFDF6F3), canvas],
   );
 
   static const LinearGradient bloomHeroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF231F33),
-      Color(0xFF1B1B21),
-      Color(0xFF1F1C25),
-    ],
+    colors: [Color(0xFFFDF6F3), surface, Color(0xFFF6F2EC)],
   );
 
   static const LinearGradient lavenderGlowGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFBCA5FF),
-      Color(0xFF9074E8),
-    ],
+    colors: [Color(0xFFE07A5F), Color(0xFFD95D39)],
   );
 
   static const LinearGradient peachGlowGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFFFBFAF),
-      Color(0xFFFF9E8A),
-    ],
+    colors: [Color(0xFFE58A6E), Color(0xFFD95D39)],
   );
 
   static const LinearGradient mintGlowGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFA9E5CF),
-      Color(0xFF7BD6B7),
-    ],
+    colors: [Color(0xFF2E9570), Color(0xFF1F7A5A)],
   );
+
+  /// A quiet capture gradient. It is used only around the primary voice
+  /// moment, never as a page background.
+  static const LinearGradient captureGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFDF3EF), Color(0xFFFAF6F2), Color(0xFFFFFFFF)],
+  );
+
+  // Glass tokens (used only for floating navigation, command bars and sheets)
+  static Color glassTint = const Color(0xFFFFFFFF).withValues(alpha: 0.86);
+  static Color glassBorder = const Color(0xFF1C1917).withValues(alpha: 0.08);
+  static Color glassHighlight = const Color(0xFFFFFFFF).withValues(alpha: 0.65);
 }

@@ -1,120 +1,76 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
-import '../../theme/spacing.dart';
-import '../../shared/margo/margo_widget.dart';
-import '../../shared/margo/margo_states.dart';
 
 class CelebrationScreen extends StatelessWidget {
   final VoidCallback onDismiss;
+  final String? milestoneTitle;
 
-  const CelebrationScreen({super.key, required this.onDismiss});
+  const CelebrationScreen({
+    super.key,
+    required this.onDismiss,
+    this.milestoneTitle,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFE2D7FF), Color(0xFFF9F7FC)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(),
-
-                // Margo Celebrating
-                const MargoWidget(
-                  mood: MargoMood.celebrating,
-                  size: 160,
-                ),
-
-                const SizedBox(height: 32),
-
-                Text(
-                  "You did it!",
-                  style: MarginTypography.displayLarge.copyWith(
-                    color: MarginColors.purpleDark,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  "A major step towards your goals.",
-                  style: MarginTypography.bodyLarge.copyWith(
-                    color: MarginColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-
-                const SizedBox(height: 28),
-
-                // Achievement Card
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: MarginRadii.cardRadius,
-                    boxShadow: MarginShadows.card,
-                    border: Border.all(color: MarginColors.lavenderSoft),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: MarginColors.mintLight,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.check_rounded, color: MarginColors.success, size: 20),
+      backgroundColor: MarginColors.canvas,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: MarginColors.mint.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: MarginColors.mint.withValues(alpha: 0.3),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text("MARGIN Milestone Complete", style: MarginTypography.bodyMediumBold),
-                            Text("+5 productive focus days", style: MarginTypography.caption.copyWith(color: MarginColors.success)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const Spacer(),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: onDismiss,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: MarginColors.purple,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: MarginRadii.buttonRadius),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Text("Keep Going"),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 26,
+                      color: MarginColors.mint,
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 32),
-              ],
+                  const SizedBox(height: 22),
+                  Text('Done', style: MarginTypography.displayMedium),
+                  const SizedBox(height: 10),
+                  Text(
+                    milestoneTitle ?? 'This work is complete.',
+                    style: MarginTypography.bodyLarge.copyWith(
+                      color: MarginColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'It is saved in encrypted local storage on this device. Nothing was sent anywhere.',
+                    style: MarginTypography.bodySmall,
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: onDismiss,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: const Text('Back to workspace'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

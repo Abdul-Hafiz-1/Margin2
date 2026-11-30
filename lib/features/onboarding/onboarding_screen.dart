@@ -1,151 +1,208 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/colors.dart';
-import '../../theme/typography.dart';
 import '../../theme/spacing.dart';
-import '../../shared/margo/margo_widget.dart';
-import '../../shared/margo/margo_states.dart';
+import '../../theme/typography.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onFinish;
+  final VoidCallback? onSkip;
 
-  const OnboardingScreen({super.key, required this.onFinish});
+  const OnboardingScreen({super.key, required this.onFinish, this.onSkip});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  int _currentIndex = 0;
+  int _index = 0;
 
-  final List<Map<String, dynamic>> _slides = [
-    {
-      "mood": MargoMood.listening,
-      "title": "Capture anything",
-      "subtitle": "Ideas, reflections, fleeting thoughts, or audio memos. Speak freely without worrying about neatness.",
-    },
-    {
-      "mood": MargoMood.thinking,
-      "title": "Make sense of it",
-      "subtitle": "Discover hidden tasks, recurring themes, and strategic opportunities through hybrid intelligence.",
-    },
-    {
-      "mood": MargoMood.organizing,
-      "title": "Make it happen",
-      "subtitle": "Structure your projects, schedule clear milestones, and invite collaborators whenever you're ready.",
-    },
+  static const _slides = <_Slide>[
+    _Slide(
+      icon: Icons.mic_none_rounded,
+      title: 'Capture first, organise later',
+      body:
+          'Speak or write a thought without choosing a title, project or category. Nothing is analysed or shared until you decide.',
+    ),
+    _Slide(
+      icon: Icons.fact_check_outlined,
+      title: 'Review before anything changes',
+      body:
+          'AI suggestions arrive as a review. You edit, keep or discard each task and decision, then apply only what you chose.',
+    ),
+    _Slide(
+      icon: Icons.lock_outline_rounded,
+      title: 'Personal by default',
+      body:
+          'Your thoughts are encrypted on this device. A shared workspace is opt-in, and MARGIN always shows where you are working.',
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final slide = _slides[_currentIndex];
+    final slide = _slides[_index];
+    final isLast = _index == _slides.length - 1;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Scaffold(
-      backgroundColor: MarginColors.cream,
-      appBar: AppBar(
-        actions: [
-          TextButton(
-            onPressed: widget.onFinish,
-            child: Text(
-              "Skip",
-              style: MarginTypography.bodyMediumBold.copyWith(color: MarginColors.purple),
-            ),
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
+      backgroundColor: MarginColors.canvas,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28.0),
-          child: Column(
-            children: [
-              const Spacer(),
-              // Margo expressing the current slide's mood
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: MargoWidget(
-                  key: ValueKey(_currentIndex),
-                  mood: slide["mood"] as MargoMood,
-                  size: 140,
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 36).clamp(0, double.infinity),
               ),
-              const SizedBox(height: 36),
-              // Slide Title & Subtitle
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: Column(
-                  key: ValueKey(_currentIndex),
-                  children: [
-                    Text(
-                      slide["title"] as String,
-                      textAlign: TextAlign.center,
-                      style: MarginTypography.displayMedium,
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      slide["subtitle"] as String,
-                      textAlign: TextAlign.center,
-                      style: MarginTypography.bodyLarge.copyWith(
-                        color: MarginColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              // Page Dots
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(3, (idx) {
-                  final active = idx == _currentIndex;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: active ? 24 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: active ? MarginColors.purple : MarginColors.lavender,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 32),
-              // Next / Get Started button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (_currentIndex < _slides.length - 1) {
-                      setState(() {
-                        _currentIndex++;
-                      });
-                    } else {
-                      widget.onFinish();
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: MarginColors.purple,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: MarginRadii.buttonRadius),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _currentIndex == _slides.length - 1 ? "Get started" : "Next",
+                      Row(
+                        children: [
+                          Text(
+                            'MARGIN',
+                            style: MarginTypography.navLabel.copyWith(
+                              letterSpacing: 2.6,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: widget.onSkip ?? widget.onFinish,
+                            child: const Text('Skip'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward_rounded, size: 18),
+                      const SizedBox(height: 24),
+                      AnimatedSwitcher(
+                    duration: MarginMotion.duration(
+                      context,
+                      MarginMotion.standard,
+                    ),
+                    child: Column(
+                      key: ValueKey(_index),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: MarginColors.lavenderGhost,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: MarginColors.lavender.withValues(
+                                alpha: 0.24,
+                              ),
+                            ),
+                          ),
+                          child: Icon(
+                            slide.icon,
+                            size: 24,
+                            color: MarginColors.lavender,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          slide.title,
+                          style: MarginTypography.displayMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          slide.body,
+                          style: MarginTypography.bodyLarge.copyWith(
+                            color: MarginColors.textSecondary,
+                            height: 1.65,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Row(
+                    children: [
+                      for (var i = 0; i < _slides.length; i++)
+                        AnimatedContainer(
+                          duration: reduce
+                              ? Duration.zero
+                              : MarginMotion.duration(
+                                  context,
+                                  MarginMotion.fast,
+                                ),
+                          curve: MarginMotion.curve,
+                          margin: const EdgeInsets.only(right: 6),
+                          width: i == _index ? 22 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == _index
+                                ? MarginColors.lavender
+                                : MarginColors.borderLight,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      const Spacer(),
+                      Text(
+                        '${_index + 1} of ${_slides.length}',
+                        style: MarginTypography.micro,
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        if (isLast) {
+                          widget.onFinish();
+                        } else {
+                          setState(() => _index++);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                      ),
+                      child: Text(isLast ? 'Start writing' : 'Next'),
+                    ),
+                  ),
+                  if (_index > 0) ...[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => setState(() => _index--),
+                        child: const Text('Back'),
+                      ),
+                    ),
+                    ],
+                  ],
                 ),
+                ],
               ),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),
+    ),
+    ),
     );
   }
+}
+
+class _Slide {
+  final IconData icon;
+  final String title;
+  final String body;
+
+  const _Slide({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 }

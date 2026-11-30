@@ -1,6 +1,15 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import '../ai/cloud_inference_provider.dart';
+import '../ai/inference_gateway.dart';
+import '../ai/inference_provider.dart';
+import '../ai/local_inference_provider.dart';
+import '../config/firebase_runtime_config.dart';
 import '../models/models.dart';
+import '../repositories/local/local_analysis_repository.dart';
+import '../repositories/local/local_journal_repository.dart';
+import 'storage_service.dart';
 
 enum AIConnectionState {
   localReady,
@@ -9,25 +18,82 @@ enum AIConnectionState {
   offline,
   localUnavailableCloudFallback,
   waitingForPermission,
-}
-
-enum InferenceMode {
-  automatic,
-  preferLocal,
-  cloudOnly,
+  unconfigured,
 }
 
 class InferenceService extends ChangeNotifier {
   static final InferenceService instance = InferenceService._internal();
   InferenceService._internal();
 
-  AIConnectionState _connectionState = AIConnectionState.hybridReady;
+  InferenceGateway? _gateway;
   bool _preferLocal = true;
-  bool _hasCloudConsent = true;
+  bool _hasCloudConsent = false;
+  DateTime? _consentTimestamp;
+  bool _localSupported = false;
+  bool _cloudConfigured = false;
+  bool _isOnline = true;
+  AnalysisStatus _activeStatus = AnalysisStatus.completedReviewNeeded;
+  String? _lastError;
 
-  AIConnectionState get connectionState => _connectionState;
   bool get preferLocal => _preferLocal;
   bool get hasCloudConsent => _hasCloudConsent;
+  DateTime? get consentTimestamp => _consentTimestamp;
+  bool get localSupported => _localSupported;
+  bool get cloudConfigured => _cloudConfigured;
+  bool get isOnline => _isOnline;
+  AnalysisStatus get activeStatus => _activeStatus;
+  String? get lastError => _lastError;
+
+  InferenceGateway get gateway {
+    _gateway ??= _buildDefaultGateway();
+    return _gateway!;
+  }
+
+  void configureGateway(InferenceGateway customGateway) {
+    _gateway = customGateway;
+    notifyListeners();
+  }
+
+  InferenceGateway _buildDefaultGateway() {
+    return InferenceGateway(
+      localProvider: LocalInferenceProvider(),
+      cloudProvider: CloudInferenceProvider(),
+      analysisRepository: LocalAnalysisRepository(StorageService.instance),
+      journalRepository: LocalJournalRepository(StorageService.instance),
+      isOnline: checkConnectivity,
+    );
+  }
+
+  Future<bool> checkConnectivity() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      _isOnline = results.any((r) => r != ConnectivityResult.none);
+      return _isOnline;
+    } catch (_) {
+      return _isOnline;
+    }
+  }
+
+  Future<void> refreshCapabilities() async {
+    _localSupported = await gateway.localProvider.isAvailable();
+    _cloudConfigured = await gateway.cloudProvider.isAvailable();
+    await checkConnectivity();
+    notifyListeners();
+  }
+
+  AIConnectionState get connectionState {
+    if (!_isOnline && !_localSupported) return AIConnectionState.offline;
+    if (_localSupported && _cloudConfigured) {
+      return AIConnectionState.hybridReady;
+    }
+    if (_localSupported) return AIConnectionState.localReady;
+    if (!_cloudConfigured) return AIConnectionState.unconfigured;
+    if (!_hasCloudConsent) return AIConnectionState.waitingForPermission;
+    if (_preferLocal && !_localSupported) {
+      return AIConnectionState.localUnavailableCloudFallback;
+    }
+    return AIConnectionState.cloudReady;
+  }
 
   void setPreferLocal(bool value) {
     _preferLocal = value;
@@ -36,128 +102,106 @@ class InferenceService extends ChangeNotifier {
 
   void setCloudConsent(bool value) {
     _hasCloudConsent = value;
-    notifyListeners();
-  }
-
-  void setConnectionState(AIConnectionState state) {
-    _connectionState = state;
+    _consentTimestamp = value ? DateTime.now() : null;
     notifyListeners();
   }
 
   String getConnectionStateLabel() {
-    switch (_connectionState) {
+    switch (connectionState) {
       case AIConnectionState.localReady:
-        return "On-device AI ready (Private & offline)";
+        return 'On-device AI ready (Private & offline)';
       case AIConnectionState.cloudReady:
-        return "Cloud AI connected (High reasoning)";
+        return 'Cloud AI ready (${FirebaseRuntimeConfig.aiModel})';
       case AIConnectionState.hybridReady:
-        return "Hybrid AI active (Local-first + Cloud)";
+        return 'Hybrid AI ready (Local + Cloud)';
       case AIConnectionState.offline:
-        return "Offline — Queueing for local sync";
+        return 'Offline — analyses will queue';
       case AIConnectionState.localUnavailableCloudFallback:
-        return "Local unavailable — using Cloud fallback";
+        return 'On-device model unavailable — Cloud AI with consent';
       case AIConnectionState.waitingForPermission:
-        return "Waiting for cloud processing permission";
+        return 'Cloud AI requires consent';
+      case AIConnectionState.unconfigured:
+        return 'AI provider not configured';
     }
   }
 
-  /// Extracts insights and actionable steps from user thoughts.
-  /// Mimics real multi-stage reasoning with granular step callbacks.
-  Stream<String> analyzeThoughtStream(
-    String thoughtText, {
+  Stream<InferenceProgressEvent> analyzeEntry(
+    JournalEntry entry, {
     bool isBlueprint = false,
+    int retryCount = 0,
+    bool forceCloud = false,
   }) async* {
-    yield "Understanding your thoughts...";
-    await Future.delayed(const Duration(milliseconds: 700));
-
-    yield "Finding key ideas and themes...";
-    await Future.delayed(const Duration(milliseconds: 700));
-
-    if (isBlueprint || !_preferLocal) {
-      yield "Connecting strategic milestones...";
-      await Future.delayed(const Duration(milliseconds: 800));
-      yield "Synthesizing deep project blueprint...";
-      await Future.delayed(const Duration(milliseconds: 700));
-    } else {
-      yield "Extracting actionable next steps on-device...";
-      await Future.delayed(const Duration(milliseconds: 600));
+    _lastError = null;
+    await for (final event in gateway.analyzeJournalEntry(
+      entry: entry,
+      preferLocal: forceCloud ? false : _preferLocal,
+      cloudConsentGranted: _hasCloudConsent,
+      consentTimestamp: _consentTimestamp,
+      isBlueprint: isBlueprint,
+      retryCount: retryCount,
+    )) {
+      _activeStatus = event.status;
+      if (event.error != null) {
+        _lastError = event.message;
+      }
+      notifyListeners();
+      yield event;
     }
-
-    yield "Ready!";
   }
 
-  AIInsight generateInsightForText(String text) {
-    final lower = text.toLowerCase();
+  /// Summarizes everything done inside a project or shared team space.
+  Future<({String summary, bool isAiGenerated})> summarizeSpace({
+    required String spaceName,
+    required List<JournalEntry> journals,
+    required List<TaskItem> tasks,
+    required List<Decision> decisions,
+  }) async {
+    final openTasks = tasks.where((t) => !t.isCompleted).map((t) => t.title).toList();
+    final doneTasks = tasks.where((t) => t.isCompleted).map((t) => t.title).toList();
+    final decisionNotes =
+        decisions.map((d) => '${d.title}: ${d.rationale}').toList();
+    final journalNotes = journals
+        .map((j) => '${j.title.isEmpty ? "Untitled" : j.title}: ${j.content}')
+        .toList();
 
-    if (lower.contains("cloth") || lower.contains("brand") || lower.contains("t-shirt") || lower.contains("shirt")) {
-      return AIInsight(
-        detectedTitle: "Start a Clothing Brand",
-        ideaDescription: "A minimal, oversized streetwear label starting with high-quality basics and community feedback.",
-        category: "Business / Creative",
-        priority: "High",
-        timeline: "2–4 weeks",
-        keyPoints: [
-          "Minimal oversized T-shirts as initial hero product line.",
-          "Target sustainable, heavy-weight cotton fabrics.",
-          "Need to research local & offshore manufacturers.",
-          "Initial production cost estimation and MOQ calculations.",
-          "Brand identity, typography and subtle logo exploration.",
-          "Validate concept with close friends & streetwear poll.",
-        ],
-        actionPlan: [
-          ActionPlanItem(id: "1", title: "Research 3 potential garment manufacturers"),
-          ActionPlanItem(id: "2", title: "Estimate production costs & minimum order quantities"),
-          ActionPlanItem(id: "3", title: "Sketch initial brand logo and aesthetic moodboard"),
-          ActionPlanItem(id: "4", title: "Gather feedback from friends on mockup cuts"),
-          ActionPlanItem(id: "5", title: "Define pricing model and landing page waitlist"),
-        ],
-        isCloudAnalyzed: !_preferLocal,
+    final cloud = gateway.cloudProvider;
+    if (_hasCloudConsent &&
+        cloud is CloudInferenceProvider &&
+        await cloud.isAvailable() &&
+        await checkConnectivity()) {
+      final aiSummary = await cloud.summarizeSpace(
+        spaceName: spaceName,
+        journalSummaries: journalNotes,
+        openTasks: openTasks,
+        completedTasks: doneTasks,
+        decisions: decisionNotes,
       );
-    } else if (lower.contains("youtube") || lower.contains("video") || lower.contains("content")) {
-      return AIInsight(
-        detectedTitle: "Launch YouTube Content Pipeline",
-        ideaDescription: "Educational & aesthetic tech storytelling channel focusing on building modern products.",
-        category: "Creator",
-        priority: "Medium",
-        timeline: "1–2 weeks",
-        keyPoints: [
-          "Focus on hands-on build logs and high-aesthetic tutorials.",
-          "Script structure: Hook -> Problem -> Solution -> Reveal.",
-          "Batch record 3 videos before publishing channel trailer.",
-        ],
-        actionPlan: [
-          ActionPlanItem(id: "1", title: "Outline first 3 video scripts and titles"),
-          ActionPlanItem(id: "2", title: "Setup lighting & desk audio recording rig"),
-          ActionPlanItem(id: "3", title: "Design YouTube channel banner and thumbnail template"),
-        ],
-        isCloudAnalyzed: !_preferLocal,
-      );
-    } else {
-      return AIInsight(
-        detectedTitle: text.trim().split("\n").first.take(35),
-        ideaDescription: "Extracted structure from your journal notes with tangible next steps.",
-        category: "Personal Focus",
-        priority: "Medium",
-        timeline: "1 week",
-        keyPoints: [
-          "Core objective identified from thoughts.",
-          "Key priorities isolated for immediate action.",
-          "Schedule reflection check-in after initial progress.",
-        ],
-        actionPlan: [
-          ActionPlanItem(id: "1", title: "Review requirements and break into milestones"),
-          ActionPlanItem(id: "2", title: "Schedule 45 minutes of uninterrupted focus time"),
-          ActionPlanItem(id: "3", title: "Check off first tangible milestone"),
-        ],
-        isCloudAnalyzed: !_preferLocal,
-      );
+      return (summary: aiSummary, isAiGenerated: true);
     }
+
+    final lines = <String>[
+      'Space: $spaceName',
+      '• Completed tasks: ${doneTasks.length}${doneTasks.isNotEmpty ? ' (${doneTasks.take(3).join(', ')})' : ''}',
+      '• Open tasks: ${openTasks.length}${openTasks.isNotEmpty ? ' (${openTasks.take(3).join(', ')})' : ''}',
+      '• Decisions recorded: ${decisions.length}',
+      '• Linked thoughts: ${journals.length}',
+    ];
+    return (summary: lines.join('\n'), isAiGenerated: false);
+  }
+
+  Future<String> askFollowUp(JournalEntry entry, String question) {
+    return gateway.answerFollowUp(
+      entry: entry,
+      question: question,
+      preferLocal: _preferLocal,
+      cloudConsentGranted: _hasCloudConsent,
+    );
   }
 }
 
 extension StringExtension on String {
   String take(int n) {
     if (length <= n) return this;
-    return "${substring(0, n)}...";
+    return '${substring(0, n)}...';
   }
 }

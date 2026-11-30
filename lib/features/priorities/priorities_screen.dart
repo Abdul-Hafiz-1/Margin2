@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../core/models/models.dart';
 import '../../core/services/state_service.dart';
+import '../../shared/components/margin_ui.dart';
+import '../../shared/components/task_tile.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
-import '../../theme/spacing.dart';
-import '../../shared/margo/margo_widget.dart';
-import '../../shared/margo/margo_states.dart';
 
 class PrioritiesScreen extends StatelessWidget {
   final ValueChanged<Project> onSelectProject;
@@ -18,191 +18,308 @@ class PrioritiesScreen extends StatelessWidget {
       listenable: StateService.instance,
       builder: (context, _) {
         final state = StateService.instance;
-        final focusProject = state.currentFocusProject;
-        final otherProjects = state.projects.where((p) => p.id != focusProject?.id).toList();
+        final focus = state.currentFocusProject;
+        final others =
+            state.projects.where((p) => p.id != focus?.id).toList();
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final dueNow = state.tasks
+            .where(
+              (t) =>
+                  !t.isCompleted &&
+                  t.dueDate != null &&
+                  !t.dueDate!.isAfter(today.add(const Duration(days: 1))),
+            )
+            .toList()
+          ..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
 
         return Scaffold(
-          backgroundColor: MarginColors.cream,
+          backgroundColor: MarginColors.canvas,
           appBar: AppBar(
-            title: Text("Attention & Priorities", style: MarginTypography.headingMedium),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Back',
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            title: Text('Focus', style: MarginTypography.headingSmall),
           ),
           body: SafeArea(
+            top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Margo Attention Banner
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFF4EC), Color(0xFFF6F0FF)],
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'What needs attention',
+                        style: MarginTypography.displaySmall,
                       ),
-                      borderRadius: MarginRadii.cardRadius,
-                      border: Border.all(color: MarginColors.softPeach),
-                    ),
-                    child: Row(
-                      children: [
-                        const MargoWidget(mood: MargoMood.thinking, size: 68),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Your Attention Insights 🔥",
-                                style: MarginTypography.headingSmall,
+                      const SizedBox(height: 6),
+                      Text(
+                        'Based only on due dates and open work stored on this device.',
+                        style: MarginTypography.bodySmall,
+                      ),
+                      const SizedBox(height: 22),
+                      MarginSectionHeader(
+                        title: 'Due now',
+                        detail: dueNow.isEmpty
+                            ? 'Nothing overdue or due today'
+                            : '${dueNow.length}',
+                      ),
+                      if (dueNow.isEmpty)
+                        Text(
+                          'No task is due today or overdue. You can still work on anything below.',
+                          style: MarginTypography.bodySmall,
+                        )
+                      else
+                        ...dueNow.take(6).map(
+                              (task) => TaskTile(
+                                task: task,
+                                onToggle: () =>
+                                    state.toggleTaskCompletion(task.id),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                "Based on imminent deadlines, high progress momentum, and team impact.",
-                                style: MarginTypography.bodySmall,
-                              ),
-                            ],
+                            ),
+                      const SizedBox(height: 28),
+                      MarginSectionHeader(
+                        title: 'Primary focus',
+                        detail: focus == null ? 'Not chosen yet' : null,
+                      ),
+                      if (focus == null)
+                        MarginCard(
+                          color: MarginColors.surfaceInset,
+                          child: Text(
+                            others.isEmpty
+                                ? 'You have no projects yet. A project is created only when you choose to structure a thought.'
+                                : 'Pick a project below to keep it in view.',
+                            style: MarginTypography.bodySmall,
+                          ),
+                        )
+                      else
+                        _FocusCard(
+                          project: focus,
+                          tasks: state.tasks,
+                          onOpen: () => onSelectProject(focus),
+                        ),
+                      if (others.isNotEmpty) ...[
+                        const SizedBox(height: 28),
+                        const MarginSectionHeader(title: 'Other workstreams'),
+                        ...others.map(
+                          (project) => _ProjectRow(
+                            project: project,
+                            tasks: state.tasks,
+                            onOpen: () => onSelectProject(project),
+                            onFocus: () {
+                              state.setFocusProject(project.id);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Primary focus is now ${project.name}.',
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-
-                  const SizedBox(height: 24),
-
-                  // Current Focus Project Card
-                  Text("Current Primary Focus", style: MarginTypography.headingSmall),
-                  const SizedBox(height: 10),
-                  if (focusProject != null)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: MarginColors.surfaceWhite,
-                        borderRadius: MarginRadii.cardRadius,
-                        border: Border.all(color: MarginColors.purple, width: 2),
-                        boxShadow: MarginShadows.floating,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: MarginColors.purple.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.bolt_rounded, color: MarginColors.purple, size: 22),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      "Focus on ${focusProject.name}",
-                                      style: MarginTypography.headingSmall,
-                                    ),
-                                    Text(
-                                      "${(focusProject.progress * 100).toInt()}% complete • Due in 2 days",
-                                      style: MarginTypography.caption.copyWith(color: MarginColors.purple),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ElevatedButton(
-                                onPressed: () => onSelectProject(focusProject),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: MarginColors.purple,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                ),
-                                child: const Text("View →"),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Text(focusProject.description, style: MarginTypography.bodyMedium),
-                          const SizedBox(height: 16),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: focusProject.progress,
-                              backgroundColor: MarginColors.surfaceWarm,
-                              valueColor: const AlwaysStoppedAnimation<Color>(MarginColors.purple),
-                              minHeight: 7,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  const SizedBox(height: 28),
-
-                  // Other Active Projects (User can tap to make any project their focus!)
-                  Text("Other Active Workstreams", style: MarginTypography.headingSmall),
-                  const SizedBox(height: 12),
-                  ...otherProjects.map((p) {
-                    final color = Color(p.colorValue);
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: MarginColors.surfaceWhite,
-                          borderRadius: MarginRadii.cardRadius,
-                          border: Border.all(color: MarginColors.borderLight),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(Icons.folder_outlined, color: color, size: 20),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(p.name, style: MarginTypography.bodyMediumBold),
-                                  Text(
-                                    "Next: ${p.nextMilestone}",
-                                    style: MarginTypography.caption,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            OutlinedButton(
-                              onPressed: () {
-                                state.setFocusProject(p.id);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text("Switched active focus to '${p.name}'")),
-                                );
-                              },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              ),
-                              child: const Text("Set Focus"),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-
-                  const SizedBox(height: 40),
-                ],
+                ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _FocusCard extends StatelessWidget {
+  final Project project;
+  final List<TaskItem> tasks;
+  final VoidCallback onOpen;
+
+  const _FocusCard({
+    required this.project,
+    required this.tasks,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = marginProjectProgress(project, tasks);
+    final open = tasks
+        .where((t) => t.projectId == project.id && !t.isCompleted)
+        .toList();
+    final next = open.isNotEmpty ? open.first : null;
+
+    return MarginCard(
+      onTap: onOpen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: MarginColors.lavenderGhost,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.bolt_outlined,
+                  size: 17,
+                  color: MarginColors.lavender,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MarginTypography.bodyMediumBold,
+                    ),
+                    Text(
+                      [
+                        if (progress != null)
+                          '${(progress * 100).round()}% complete',
+                        '${open.length} open',
+                        if (project.dueDate != null)
+                          'target ${marginRelativeDate(project.dueDate!)}',
+                      ].join(' · '),
+                      style: MarginTypography.micro,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 16,
+                color: MarginColors.textMuted,
+              ),
+            ],
+          ),
+          if (project.description.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              project.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: MarginTypography.bodySmall,
+            ),
+          ],
+          if (next != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.arrow_right_rounded,
+                  size: 17,
+                  color: MarginColors.lavenderMuted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    next.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MarginTypography.bodySmall.copyWith(
+                      color: MarginColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (progress != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                backgroundColor: MarginColors.surfaceHover,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  MarginColors.lavenderMuted,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProjectRow extends StatelessWidget {
+  final Project project;
+  final List<TaskItem> tasks;
+  final VoidCallback onOpen;
+  final VoidCallback onFocus;
+
+  const _ProjectRow({
+    required this.project,
+    required this.tasks,
+    required this.onOpen,
+    required this.onFocus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = marginProjectProgress(project, tasks);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.folder_outlined,
+                size: 16,
+                color: MarginColors.textMuted,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MarginTypography.bodySmall.copyWith(
+                        color: MarginColors.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      progress == null
+                          ? 'No tasks yet'
+                          : '${(progress * 100).round()}% complete',
+                      style: MarginTypography.micro,
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onFocus,
+                child: const Text('Focus'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

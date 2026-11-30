@@ -15,42 +15,76 @@ class AIProcessingIndicator extends StatelessWidget {
       listenable: InferenceService.instance,
       builder: (context, _) {
         final service = InferenceService.instance;
-        final isLocal = service.preferLocal;
+        final state = service.connectionState;
 
-        return InkWell(
-          onTap: onTap,
-          borderRadius: MarginRadii.pillRadius,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isLocal
-                  ? MarginColors.mint.withValues(alpha: 0.12)
-                  : MarginColors.sky.withValues(alpha: 0.12),
-              borderRadius: MarginRadii.pillRadius,
-              border: Border.all(
-                color: isLocal
-                    ? MarginColors.mint.withValues(alpha: 0.35)
-                    : MarginColors.sky.withValues(alpha: 0.35),
-                width: 1,
+        final Color accent;
+        final IconData icon;
+        final String label;
+
+        switch (state) {
+          case AIConnectionState.localReady:
+            accent = MarginColors.mint;
+            icon = Icons.memory_rounded;
+            label = 'On-Device AI';
+            break;
+          case AIConnectionState.hybridReady:
+            accent = MarginColors.mint;
+            icon = Icons.bolt_rounded;
+            label = 'Hybrid AI';
+            break;
+          case AIConnectionState.cloudReady:
+          case AIConnectionState.localUnavailableCloudFallback:
+            accent = MarginColors.sky;
+            icon = Icons.cloud_done_outlined;
+            label = 'Cloud AI';
+            break;
+          case AIConnectionState.waitingForPermission:
+            accent = MarginColors.butter;
+            icon = Icons.privacy_tip_outlined;
+            label = 'Consent Needed';
+            break;
+          case AIConnectionState.offline:
+            accent = MarginColors.peach;
+            icon = Icons.cloud_off_rounded;
+            label = 'Offline';
+            break;
+          case AIConnectionState.unconfigured:
+            accent = MarginColors.textMuted;
+            icon = Icons.settings_outlined;
+            label = 'AI Setup Needed';
+            break;
+        }
+
+        return Semantics(
+          button: onTap != null,
+          label: 'AI status: ${service.getConnectionStateLabel()}',
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: MarginRadii.pillRadius,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: MarginRadii.pillRadius,
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.35),
+                  width: 1,
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isLocal ? Icons.bolt_rounded : Icons.cloud_done_rounded,
-                  size: 13,
-                  color: isLocal ? MarginColors.mint : MarginColors.sky,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  isLocal ? "Hybrid (On-Device)" : "Cloud Reasoning",
-                  style: MarginTypography.caption.copyWith(
-                    color: isLocal ? MarginColors.mint : MarginColors.sky,
-                    fontWeight: FontWeight.w600,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: accent),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: MarginTypography.caption.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

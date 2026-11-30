@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:hive/hive.dart';
+
 import '../../models/models.dart';
 import '../../services/storage_service.dart';
 import '../sync_queue_repository.dart';
@@ -8,7 +10,7 @@ class LocalSyncQueueRepository implements SyncQueueRepository {
   final StorageService _storageService;
 
   LocalSyncQueueRepository([StorageService? storageService])
-      : _storageService = storageService ?? StorageService.instance;
+    : _storageService = storageService ?? StorageService.instance;
 
   Box get _box => _storageService.syncQueueBox;
 
@@ -19,6 +21,15 @@ class LocalSyncQueueRepository implements SyncQueueRepository {
 
   @override
   Future<List<SyncOperation>> getPendingOperations() async {
+    return _getOperationsWithStatus({'pending'});
+  }
+
+  @override
+  Future<List<SyncOperation>> getUnresolvedOperations() async {
+    return _getOperationsWithStatus({'failed', 'conflict'});
+  }
+
+  List<SyncOperation> _getOperationsWithStatus(Set<String> statuses) {
     final rawList = _box.values;
     final ops = <SyncOperation>[];
 
@@ -26,7 +37,7 @@ class LocalSyncQueueRepository implements SyncQueueRepository {
       try {
         final map = (raw as Map).cast<String, dynamic>();
         final op = SyncOperation.fromMap(map);
-        if (op.status == 'pending') {
+        if (statuses.contains(op.status)) {
           ops.add(op);
         }
       } catch (_) {}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "396447450318",
+    "project_id": "margin11",
+    "storage_bucket": "margin11.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:396447450318:android:1139cc41681fc369c23c9f",
+        "android_client_info": {
+          "package_name": "com.margin.app.margin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHfNPBWaM1kUxNadumdsyJbEyVwcUZYB4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

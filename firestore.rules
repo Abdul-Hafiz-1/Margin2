@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function userRole(workspaceId) {
+      return workspaceDoc(workspaceId).data.memberRoles[request.auth.uid];
+    }
+
+    function isMember(workspaceId) {
+      return isSignedIn() && userRole(workspaceId) in ['owner', 'admin', 'member', 'viewer'];
+    }
+
+    function canEdit(workspaceId) {
+      return isSignedIn() && userRole(workspaceId) in ['owner', 'admin', 'member'];
+    }
+
+    function canAdmin(workspaceId) {
+      return isSignedIn() && userRole(workspaceId) in ['owner', 'admin'];
+    }
+
+    match /workspaces/{workspaceId} {
+      allow read: if isMember(workspaceId);
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberRoles[request.auth.uid] == 'owner';
+      allow update: if canAdmin(workspaceId);
+      allow delete: if isSignedIn() && userRole(workspaceId) == 'owner';
+
+      match /invitations/{inviteId} {
+        allow read: if isMember(workspaceId);
+        allow create, update, delete: if canAdmin(workspaceId);
+      }
+
+      match /journals/{journalId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /projects/{projectId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /blueprints/{blueprintId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /decisions/{decisionId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /messages/{messageId} {
+        allow read: if isMember(workspaceId);
+        allow create: if canEdit(workspaceId);
+        allow delete: if canAdmin(workspaceId);
+      }
+
+      match /sync_receipts/{receiptId} {
+        allow read, create: if canEdit(workspaceId);
+      }
+    }
+  }
+}
