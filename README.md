@@ -6,7 +6,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.7-02569B.svg)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.13.5-0175C2.svg)](https://dart.dev)
 [![Local AI](https://img.shields.io/badge/On--Device%20AI-Whisper%20%2B%20SmolLM2-D95D39.svg)](#on-device-ai--speech)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
 ---
 
@@ -175,4 +175,4 @@ web/
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Apache License 2.0 — see the [LICENSE](LICENSE) file for details.
